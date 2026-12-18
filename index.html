@@ -1,0 +1,1557 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#F7FAF7" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="결정룰렛" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <title>결정룰렛</title>
+  <meta name="claude:search" content="항목과 비율을 정해 돌리는 결정 룰렛 앱입니다. 점심 메뉴, 내기, 예/아니오 같은 룰렛을 여러 개 만들어 두고 폰에서 한 손으로 돌릴 수 있습니다. 숲 초록 화면에 칸마다 다른 색 원판, 하단 고정 돌리기 버튼, 접히는 항목 편집 패널로 구성됩니다. 돌림판, 랜덤 뽑기, 제비뽑기 도구와 비슷합니다." />
+  <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+
+  <style>
+    /* ===== 토큰: 사용자 지정 포레스트 5색 + 보조값 ===== */
+    :root {
+      --bg: #F7FAF7;
+      --card: #FFFFFF;
+      --surface: #E7F3E8;
+      --text: #133020;
+      --muted: #4D6B5A;
+      --primary: #2F855A;
+      --primary-press: #246A47;
+      --primary-ink: #FFFFFF;
+      --accent: #86C79B;
+      --line: rgba(19, 48, 32, 0.12);
+      --line-strong: rgba(19, 48, 32, 0.22);
+      --shadow: 0 1px 2px rgba(19, 48, 32, 0.06), 0 10px 28px -16px rgba(19, 48, 32, 0.28);
+      --danger: #B4442F;
+      --radius-lg: 24px;
+      --radius-md: 14px;
+      --radius-sm: 10px;
+      --dock-h: 88px;
+    }
+    .dark {
+      --bg: #0E1813;
+      --card: #15231B;
+      --surface: #1C2E23;
+      --text: #E8F2EA;
+      --muted: #9DB8A6;
+      --primary: #5CC28A;
+      --primary-press: #48A974;
+      --primary-ink: #0E1813;
+      --accent: #2F855A;
+      --line: rgba(232, 242, 234, 0.12);
+      --line-strong: rgba(232, 242, 234, 0.24);
+      --shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+      --danger: #E5846F;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; }
+    body {
+      font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 15px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+      padding-bottom: calc(var(--dock-h) + env(safe-area-inset-bottom));
+    }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+    .hidden { display: none !important; }
+    .num { font-variant-numeric: tabular-nums; }
+
+    /* ===== 헤더 ===== */
+    .topbar {
+      position: sticky; top: 0; z-index: 30;
+      background: color-mix(in srgb, var(--bg) 88%, transparent);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--line);
+      padding-top: env(safe-area-inset-top);
+    }
+    .topbar-inner {
+      max-width: 1080px; margin: 0 auto; padding: 6px 12px 6px 16px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-mark { width: 28px; height: 28px; display: block; }
+    .brand h1 { font-size: 18px; font-weight: 750; letter-spacing: -0.02em; margin: 0; }
+    .tools { display: flex; align-items: center; gap: 2px; }
+    .icon-btn {
+      position: relative; width: 44px; height: 44px; border-radius: var(--radius-md);
+      border: 0; background: transparent; color: var(--muted);
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .icon-btn:hover { color: var(--text); background: var(--surface); }
+    .icon-btn:active { background: var(--surface); }
+    .icon-btn svg { width: 20px; height: 20px; }
+    .badge {
+      position: absolute; top: 5px; right: 4px; min-width: 18px; height: 18px; padding: 0 5px;
+      border-radius: 9px; background: var(--primary); color: var(--primary-ink);
+      font-size: 11px; font-weight: 700; line-height: 18px; text-align: center;
+    }
+
+    /* ===== 레이아웃 ===== */
+    main { max-width: 1080px; margin: 0 auto; padding: 12px 16px 24px; }
+    .presets {
+      display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 12px; margin: 0 -16px; padding-left: 16px; padding-right: 16px;
+      scrollbar-width: none;
+    }
+    .presets::-webkit-scrollbar { display: none; }
+    .chip-wrap { display: flex; align-items: center; flex-shrink: 0; }
+    .chip {
+      height: 40px; padding: 0 16px; border-radius: 20px; flex-shrink: 0;
+      border: 1px solid var(--line-strong); background: var(--card); color: var(--muted);
+      font-size: 14px; font-weight: 600; white-space: nowrap;
+    }
+    .chip:hover { color: var(--text); }
+    .chip.is-current { background: var(--text); border-color: var(--text); color: var(--bg); }
+    .chip.is-add { border-style: dashed; background: transparent; }
+    .chip-del {
+      width: 32px; height: 40px; margin-left: 2px; border: 0; background: transparent;
+      color: var(--muted); border-radius: 16px; display: inline-flex; align-items: center; justify-content: center;
+    }
+    .chip-del:hover { color: var(--danger); }
+    .chip-del svg { width: 16px; height: 16px; }
+
+    .grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+    .grid > * { min-width: 0; }
+    .card {
+      background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-lg);
+      box-shadow: var(--shadow);
+    }
+
+    /* ===== 룰렛 카드 ===== */
+    .wheel-card { padding: 16px 16px 20px; }
+    .wheel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .title-input {
+      flex: 1; min-width: 0; height: 44px; padding: 0 4px; margin-left: -4px;
+      border: 0; border-bottom: 2px solid transparent; background: transparent;
+      font-size: 21px; font-weight: 750; letter-spacing: -0.02em;
+      text-overflow: ellipsis;
+    }
+    .title-input:hover { border-bottom-color: var(--line-strong); }
+    .title-input:focus { outline: none; border-bottom-color: var(--primary); }
+    .count-pill { flex-shrink: 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+
+    .wheel-stage {
+      position: relative; width: 100%; max-width: 420px; aspect-ratio: 1 / 1;
+      margin: 12px auto 0;
+    }
+    #wheelCanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+    .pointer {
+      position: absolute; top: -2px; left: 50%; z-index: 3;
+      width: 30px; height: 38px; transform: translateX(-50%); transform-origin: 50% 8px;
+      filter: drop-shadow(0 3px 4px rgba(19, 48, 32, 0.28));
+    }
+    .pointer svg { width: 100%; height: 100%; display: block; }
+    .pointer-tick { animation: pointerTick 0.14s ease-out; }
+    @keyframes pointerTick {
+      0% { transform: translateX(-50%) rotate(0); }
+      40% { transform: translateX(-50%) rotate(-14deg); }
+      100% { transform: translateX(-50%) rotate(0); }
+    }
+    .hub {
+      position: absolute; top: 50%; left: 50%; z-index: 2;
+      width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 50%;
+      background: var(--card); border: 3px solid var(--text); color: var(--text);
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 4px 12px rgba(19, 48, 32, 0.22);
+      transition: transform 0.12s ease;
+    }
+    .hub:active { transform: scale(0.93); }
+    .hub svg { width: 22px; height: 22px; }
+
+    .live {
+      margin: 16px auto 0; max-width: 340px; min-height: 48px; padding: 0 16px;
+      display: flex; align-items: center; justify-content: center; gap: 10px;
+      border-radius: var(--radius-md); background: var(--surface);
+    }
+    .live-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; background: var(--primary); }
+    .live-label { font-size: 17px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .label-pop { animation: labelPop 0.14s ease-out; }
+    @keyframes labelPop { from { transform: scale(0.94); opacity: 0.6; } to { transform: scale(1); opacity: 1; } }
+
+    .options {
+      margin: 14px auto 0; max-width: 360px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      font-size: 14px; color: var(--muted);
+    }
+    .check { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; user-select: none; }
+    .check input { width: 20px; height: 20px; accent-color: var(--primary); margin: 0; }
+    .select {
+      height: 44px; padding: 0 12px; border-radius: var(--radius-sm);
+      border: 1px solid var(--line-strong); background: var(--card); color: var(--text); font-size: 14px; font-weight: 600;
+    }
+
+    /* ===== 하단 돌리기 도크 (폰) ===== */
+    .dock {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+      padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+      background: linear-gradient(to top, var(--bg) 70%, color-mix(in srgb, var(--bg) 0%, transparent));
+    }
+    .spin-btn {
+      width: 100%; max-width: 520px; height: 60px; margin: 0 auto; display: flex;
+      align-items: center; justify-content: center; gap: 10px;
+      border: 0; border-radius: 30px; background: var(--primary); color: var(--primary-ink);
+      font-size: 18px; font-weight: 750; letter-spacing: -0.01em;
+      box-shadow: 0 8px 20px -8px rgba(47, 133, 90, 0.6);
+      transition: background-color 0.15s ease, transform 0.1s ease;
+    }
+    .spin-btn:hover { background: var(--primary-press); }
+    .spin-btn:active { transform: scale(0.985); }
+    .spin-btn svg { width: 18px; height: 18px; }
+    .spin-btn.is-stop { background: var(--text); color: var(--bg); box-shadow: none; }
+
+    /* ===== 항목 편집 패널 ===== */
+    .editor { overflow: hidden; }
+    .editor-toggle {
+      width: 100%; min-height: 64px; padding: 12px 16px; border: 0; background: transparent; text-align: left;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .editor-toggle h2 { margin: 0; font-size: 17px; font-weight: 750; }
+    .editor-toggle p { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+    .chev { width: 22px; height: 22px; color: var(--muted); transition: transform 0.2s ease; flex-shrink: 0; }
+    .editor.is-open .chev { transform: rotate(180deg); }
+    .editor-body { display: none; padding: 0 16px 16px; border-top: 1px solid var(--line); }
+    .editor.is-open .editor-body { display: block; }
+
+    .editor-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0 10px; }
+    .editor-bar .label { font-size: 14px; font-weight: 600; color: var(--muted); }
+    .stepper {
+      display: inline-flex; align-items: center; border: 1px solid var(--line-strong);
+      border-radius: var(--radius-md); background: var(--card); overflow: hidden;
+    }
+    .stepper button {
+      width: 44px; height: 44px; border: 0; background: transparent; font-size: 20px; font-weight: 500; color: var(--text);
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .stepper button:hover { background: var(--surface); }
+    .stepper button:disabled { opacity: 0.3; cursor: not-allowed; }
+    .stepper input {
+      width: 44px; height: 44px; border: 0; border-left: 1px solid var(--line); border-right: 1px solid var(--line);
+      background: transparent; text-align: center; font-size: 16px; font-weight: 700; -moz-appearance: textfield;
+    }
+    .stepper input:focus { outline: none; background: var(--surface); }
+    .stepper input::-webkit-inner-spin-button, .stepper input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 12px; }
+    .tool {
+      height: 44px; padding: 0 14px; border-radius: var(--radius-md);
+      border: 1px solid var(--line-strong); background: var(--card); color: var(--text);
+      font-size: 14px; font-weight: 600;
+    }
+    .tool:hover { background: var(--surface); }
+    .tool.is-primary { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); }
+    .tool.is-primary:hover { background: var(--primary-press); }
+
+    .items { display: flex; flex-direction: column; gap: 8px; }
+    .item {
+      border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--bg);
+      padding: 6px 6px 8px;
+    }
+    .item.is-off { opacity: 0.5; }
+    .item-row { display: flex; align-items: center; gap: 4px; }
+    .item-row + .item-row { margin-top: 4px; padding-left: 8px; gap: 10px; }
+    .swatch {
+      width: 44px; height: 44px; border: 0; background: transparent; border-radius: 50%; flex-shrink: 0;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .swatch span { width: 24px; height: 24px; border-radius: 50%; box-shadow: inset 0 0 0 2px rgba(255,255,255,0.35); }
+    .name-input {
+      flex: 1; min-width: 0; height: 44px; padding: 0 12px; border-radius: var(--radius-sm);
+      border: 1px solid var(--line); background: var(--card); font-size: 16px; font-weight: 600;
+    }
+    .name-input:focus { outline: none; border-color: var(--primary); }
+    .item .icon-btn { width: 44px; height: 44px; flex-shrink: 0; }
+    .item .icon-btn.del:hover { color: var(--danger); }
+    .item .icon-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+    .weight-label { font-size: 13px; font-weight: 600; color: var(--muted); }
+    .stepper.sm button, .stepper.sm input { height: 40px; }
+    .stepper.sm input { width: 48px; font-size: 15px; }
+    .pct { margin-left: auto; padding-right: 8px; font-size: 15px; font-weight: 750; }
+    .item.is-off .pct { font-weight: 600; color: var(--muted); }
+
+    .editor-foot {
+      margin-top: 12px; display: flex; justify-content: space-between; gap: 12px;
+      font-size: 13px; color: var(--muted);
+    }
+
+    /* ===== 모달 ===== */
+    .modal {
+      position: fixed; inset: 0; z-index: 50; display: none;
+      align-items: flex-end; justify-content: center;
+      background: rgba(10, 22, 16, 0.5); padding: 16px;
+      padding-bottom: calc(16px + env(safe-area-inset-bottom));
+    }
+    .modal.flex { display: flex; }
+    .sheet {
+      width: 100%; max-width: 420px; background: var(--card); border-radius: var(--radius-lg);
+      padding: 24px 20px 16px; box-shadow: 0 20px 50px -20px rgba(0,0,0,0.45);
+    }
+    .animate-modal { animation: modalIn 0.28s cubic-bezier(0.16, 1, 0.3, 1); }
+    @keyframes modalIn { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+    .sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+    .sheet-head h3 { margin: 0; font-size: 18px; font-weight: 750; }
+    .sheet p.help { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
+    .sheet code { padding: 1px 6px; border-radius: 6px; background: var(--surface); font-size: 13px; }
+    .btn {
+      width: 100%; height: 52px; border-radius: 26px; border: 0; font-size: 16px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .btn.primary { background: var(--primary); color: var(--primary-ink); }
+    .btn.primary:hover { background: var(--primary-press); }
+    .btn.secondary { background: var(--surface); color: var(--text); }
+    .btn.ghost { background: transparent; color: var(--muted); height: 44px; font-size: 15px; font-weight: 600; }
+    .btn-col { display: flex; flex-direction: column; gap: 8px; }
+    .btn-row { display: flex; gap: 8px; margin-top: 16px; }
+
+    .result { text-align: center; padding-top: 28px; }
+    .result-swatch { width: 56px; height: 56px; border-radius: 50%; margin: 0 auto 14px; position: relative; }
+    .winner-radar {
+      position: absolute; inset: 0; border-radius: 50%; border: 3px solid currentColor;
+      animation: winnerRadar 0.9s cubic-bezier(0.16, 1, 0.3, 1) 2 forwards;
+    }
+    @keyframes winnerRadar { from { transform: scale(1); opacity: 0.6; } to { transform: scale(1.9); opacity: 0; } }
+    .result-name { margin: 0 0 4px; font-size: 32px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.2; word-break: keep-all; overflow-wrap: anywhere; }
+    .result-prob { margin: 0 0 22px; font-size: 14px; color: var(--muted); }
+
+    .bulk-area {
+      width: 100%; padding: 12px 14px; border-radius: var(--radius-md); border: 1px solid var(--line-strong);
+      background: var(--bg); font-size: 16px; line-height: 1.6; resize: vertical;
+    }
+    .bulk-area:focus { outline: none; border-color: var(--primary); }
+
+    .history-list { max-height: 55vh; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+    .history-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: var(--radius-md); background: var(--bg); }
+    .history-item .dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+    .history-item .main { flex: 1; min-width: 0; }
+    .history-item strong { display: block; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .history-item small { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .history-item time { font-size: 12px; color: var(--muted); }
+    .empty { text-align: center; padding: 40px 0; font-size: 14px; color: var(--muted); }
+    .text-btn { border: 0; background: transparent; color: var(--danger); font-size: 14px; font-weight: 600; height: 44px; padding: 0 8px; }
+
+    .install-steps { margin: 12px 0 16px; padding: 14px; border-radius: var(--radius-md); background: var(--surface); font-size: 14px; }
+    .install-steps p { margin: 0; }
+    .install-steps p + p { margin-top: 6px; }
+
+    /* ===== 토스트 & 폭죽 ===== */
+    .toast {
+      position: fixed; left: 50%; bottom: calc(var(--dock-h) + 12px + env(safe-area-inset-bottom)); z-index: 60;
+      transform: translate(-50%, 8px); opacity: 0; pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      background: var(--text); color: var(--bg); font-size: 14px; font-weight: 600;
+      padding: 10px 18px; border-radius: 22px; white-space: nowrap;
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+    #confettiCanvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 55; }
+
+    /* ===== PC: 좌우 2단, 도크는 카드 안으로 ===== */
+    @media (min-width: 1024px) {
+      body { padding-bottom: 40px; }
+      main { padding-top: 20px; }
+      .grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; }
+      .wheel-card { padding: 24px; }
+      .dock { position: static; padding: 18px 0 0; background: none; }
+      .spin-btn { max-width: 360px; }
+      .editor-toggle { cursor: default; pointer-events: none; }
+      .editor-toggle .chev { display: none; }
+      .editor-body { display: block; }
+      .items { max-height: 460px; overflow-y: auto; padding-right: 4px; }
+      .modal { align-items: center; }
+      .toast { bottom: 32px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="confettiCanvas" aria-hidden="true"></canvas>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true">
+          <circle cx="14" cy="15" r="12" fill="#2F855A"/>
+          <path d="M14 15 L14 3 A12 12 0 0 1 24.4 9 Z" fill="#E0A93B"/>
+          <path d="M14 15 L24.4 9 A12 12 0 0 1 24.4 21 Z" fill="#86C79B"/>
+          <circle cx="14" cy="15" r="3.2" fill="#F7FAF7"/>
+          <path d="M14 0.5 L17 5 L11 5 Z" fill="#133020"/>
+        </svg>
+        <h1>결정룰렛</h1>
+      </div>
+      <div class="tools">
+        <button id="themeToggleBtn" type="button" class="icon-btn" aria-label="밝기 모드 전환">
+          <svg id="iconSun" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <svg id="iconMoon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        </button>
+        <button id="soundToggleBtn" type="button" class="icon-btn" aria-label="효과음 끄기">
+          <svg id="iconSoundOn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+          <svg id="iconSoundOff" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></svg>
+          <span id="soundLabel" class="hidden"></span>
+        </button>
+        <button id="historyBtn" type="button" class="icon-btn" aria-label="추첨 기록">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
+          <span id="historyBadge" class="badge num hidden">0</span>
+        </button>
+        <button id="installBtn" type="button" class="icon-btn" aria-label="홈 화면에 설치">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <nav class="presets" id="presetBar" aria-label="룰렛 목록"></nav>
+
+    <div class="grid">
+      <section class="card wheel-card" aria-label="룰렛">
+        <div class="wheel-head">
+          <input id="rouletteTitleInput" class="title-input" type="text" maxlength="24" value="오늘 점심 메뉴" aria-label="룰렛 이름" />
+          <span id="activeCountBadge" class="count-pill num">6개</span>
+        </div>
+
+        <div id="wheelStage" class="wheel-stage">
+          <div id="wheelPointer" class="pointer" aria-hidden="true">
+            <svg viewBox="0 0 30 38"><path d="M15 37 L3.5 11 C1 5 5.5 1 11 1 L19 1 C24.5 1 29 5 26.5 11 Z" fill="#133020" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round"/><circle cx="15" cy="10" r="3.4" fill="#FFFFFF"/></svg>
+          </div>
+          <canvas id="wheelCanvas"></canvas>
+          <button id="centerSpinBtn" type="button" class="hub" aria-label="룰렛 돌리기">
+            <span id="hubLabel"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12-7.5z"/></svg></span>
+          </button>
+        </div>
+
+        <div class="live" aria-live="polite">
+          <span id="liveColorDot" class="live-dot"></span>
+          <span id="livePointerLabel" class="live-label">준비 완료</span>
+        </div>
+
+        <div class="dock">
+          <button id="mainSpinBtn" type="button" class="spin-btn">
+            <svg id="mainSpinIcon" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12-7.5z"/></svg>
+            <span id="mainSpinText">돌리기</span>
+          </button>
+        </div>
+
+        <div class="options">
+          <label class="check">
+            <input id="autoExcludeCheck" type="checkbox" />
+            <span>당첨 항목 빼기</span>
+          </label>
+          <select id="spinDurationSelect" class="select" aria-label="회전 시간">
+            <option value="2500">빠르게</option>
+            <option value="4200" selected>보통</option>
+            <option value="6500">천천히</option>
+          </select>
+        </div>
+      </section>
+
+      <section id="editorPanel" class="card editor">
+        <button id="editorToggle" type="button" class="editor-toggle" aria-expanded="false" aria-controls="editorBody">
+          <span>
+            <h2>항목 편집</h2>
+            <p id="totalWeightInfo" class="num">6개 · 비율 합계 6</p>
+          </span>
+          <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+
+        <div id="editorBody" class="editor-body">
+          <div class="editor-bar">
+            <span class="label">항목 개수</span>
+            <div class="stepper">
+              <button id="decreaseCountBtn" type="button" aria-label="항목 줄이기">−</button>
+              <input id="itemCountInput" class="num" type="number" min="2" max="50" value="6" aria-label="항목 개수" />
+              <button id="increaseCountBtn" type="button" aria-label="항목 늘리기">+</button>
+            </div>
+          </div>
+
+          <div class="toolbar">
+            <button id="addItemBtn" type="button" class="tool is-primary">항목 추가</button>
+            <button id="bulkInputBtn" type="button" class="tool">한꺼번에 입력</button>
+            <button id="equalizeBtn" type="button" class="tool">비율 같게</button>
+            <button id="shuffleItemsBtn" type="button" class="tool">순서 섞기</button>
+            <button id="showAllBtn" type="button" class="tool hidden">뺀 항목 되살리기</button>
+          </div>
+
+          <div id="itemsListContainer" class="items"></div>
+
+          <div class="editor-foot">
+            <span>비율이 클수록 칸이 넓어져요</span>
+            <span>이 기기에 자동 저장</span>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- 당첨 결과 -->
+  <div id="resultModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="resultWinnerText">
+    <div class="sheet result animate-modal">
+      <div id="resultSwatch" class="result-swatch"><span class="winner-radar"></span></div>
+      <h3 id="resultWinnerText" class="result-name">돈까스</h3>
+      <p id="resultProbText" class="result-prob num">당첨 확률 16.7%</p>
+      <div class="btn-col">
+        <button id="modalSpinAgainBtn" type="button" class="btn primary">다시 돌리기</button>
+        <button id="modalExcludeSpinBtn" type="button" class="btn secondary">이 항목 빼고 다시 돌리기</button>
+        <button id="modalCloseBtn" type="button" class="btn ghost">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 한꺼번에 입력 -->
+  <div id="bulkModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="bulkTitle">
+    <div class="sheet animate-modal">
+      <div class="sheet-head">
+        <h3 id="bulkTitle">한꺼번에 입력</h3>
+        <button id="bulkCloseX" type="button" class="icon-btn" aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      </div>
+      <p class="help">한 줄에 하나씩 적어요. 뒤에 <code>:숫자</code>를 붙이면 비율이 돼요. 예) <code>치킨:3</code></p>
+      <textarea id="bulkTextarea" class="bulk-area" rows="7" placeholder="돈까스&#10;떡볶이:2&#10;초밥:3&#10;파스타"></textarea>
+      <div class="btn-row">
+        <button id="bulkCancelBtn" type="button" class="btn secondary">취소</button>
+        <button id="bulkApplyBtn" type="button" class="btn primary">적용</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 기록 -->
+  <div id="historyModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="historyTitle">
+    <div class="sheet animate-modal">
+      <div class="sheet-head">
+        <h3 id="historyTitle">추첨 기록</h3>
+        <div style="display:flex;align-items:center;gap:4px;">
+          <button id="clearHistoryBtn" type="button" class="text-btn">모두 지우기</button>
+          <button id="historyCloseX" type="button" class="icon-btn" aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+        </div>
+      </div>
+      <div id="historyList" class="history-list"></div>
+    </div>
+  </div>
+
+  <!-- 설치 안내 -->
+  <div id="installModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="installTitle">
+    <div class="sheet animate-modal">
+      <div class="sheet-head"><h3 id="installTitle">홈 화면에 추가</h3></div>
+      <p class="help">홈 화면에 추가하면 앱처럼 전체 화면으로 열려요.</p>
+      <div class="install-steps">
+        <p><strong>아이폰 Safari</strong> 아래 공유 버튼 → 홈 화면에 추가</p>
+        <p><strong>안드로이드 Chrome</strong> 오른쪽 위 ⋮ 메뉴 → 앱 설치</p>
+      </div>
+      <button id="installModalCloseBtn" type="button" class="btn primary">확인</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status"><span id="toastMsg">알림</span></div>
+
+  <script>
+    /* 결정룰렛 PWA — 로직은 원본 유지, 화면만 리디자인 */
+
+    // 룰렛 칸 팔레트: 명도·대비를 맞춘 8색 (흰 글자 칸 4.5:1 이상, 진녹 글자 칸 5.8:1 이상)
+    const SLICE_PALETTE = ['#2F855A', '#E0A93B', '#2E7C73', '#B5553A', '#4A6CA3', '#7B5AA3', '#86C79B', '#C4A06A'];
+    const FOREST_PALETTE = SLICE_PALETTE; // 원본 코드 호환용 이름
+    // 이전 버전의 초록 팔레트 (저장 데이터 색만 새 팔레트로 옮길 때 사용)
+    const OLD_PALETTE = ['#2F855A', '#86C79B', '#1F5E43', '#4FA87B', '#3B8C82', '#A8D8B9', '#276749', '#68B888', '#D69E2E', '#3E7C6B'];
+
+    function paletteFor(idx, total) {
+      let c = SLICE_PALETTE[idx % SLICE_PALETTE.length];
+      // 마지막 칸이 첫 칸과 같은 색이 되어 맞닿는 경우 피하기
+      if (total > 1 && idx === total - 1 && idx % SLICE_PALETTE.length === 0) c = SLICE_PALETTE[3];
+      return c;
+    }
+
+    const DEFAULT_PRESETS = [
+      { id: 'preset_lunch', title: '오늘 점심 메뉴', items: [
+        { id: 'i1', text: '돈까스', weight: 1, color: SLICE_PALETTE[0], active: true },
+        { id: 'i2', text: '김치찌개', weight: 1, color: SLICE_PALETTE[1], active: true },
+        { id: 'i3', text: '초밥', weight: 1, color: SLICE_PALETTE[2], active: true },
+        { id: 'i4', text: '제육볶음', weight: 1, color: SLICE_PALETTE[3], active: true },
+        { id: 'i5', text: '파스타', weight: 1, color: SLICE_PALETTE[4], active: true },
+        { id: 'i6', text: '국밥', weight: 1, color: SLICE_PALETTE[5], active: true }
+      ]},
+      { id: 'preset_ratio', title: '확률 차등 뽑기', items: [
+        { id: 'r1', text: '1등 당첨', weight: 1, color: SLICE_PALETTE[1], active: true },
+        { id: 'r2', text: '2등 당첨', weight: 3, color: SLICE_PALETTE[0], active: true },
+        { id: 'r3', text: '다음 기회에', weight: 6, color: SLICE_PALETTE[6], active: true }
+      ]},
+      { id: 'preset_yesno', title: '예 / 아니오', items: [
+        { id: 'y1', text: 'YES', weight: 1, color: SLICE_PALETTE[0], active: true },
+        { id: 'y2', text: 'NO', weight: 1, color: SLICE_PALETTE[3], active: true }
+      ]},
+      { id: 'preset_coffee', title: '커피 내기', items: [
+        { id: 'c1', text: '참가자 1', weight: 1, color: SLICE_PALETTE[0], active: true },
+        { id: 'c2', text: '참가자 2', weight: 1, color: SLICE_PALETTE[1], active: true },
+        { id: 'c3', text: '참가자 3', weight: 1, color: SLICE_PALETTE[4], active: true },
+        { id: 'c4', text: '참가자 4', weight: 1, color: SLICE_PALETTE[3], active: true }
+      ]}
+    ];
+
+    const STORAGE_KEY = 'forest_motion_roulette_v2';
+
+    let state = {
+      presets: [],
+      currentPresetId: '',
+      history: [],
+      soundEnabled: true,
+      autoExclude: false,
+      spinDuration: 4200,
+      darkMode: false,
+      editorOpen: false,
+      paletteVersion: 2
+    };
+
+    let wheelAngle = 0;
+    let isSpinning = false;
+    let spinAnimId = null;
+    let spinStartTime = 0;
+    let spinStartAngle = 0;
+    let spinTargetAngle = 0;
+    let spinCurrentDuration = 4200;
+    let lastSliceIndex = -1;
+    let lastWinnerItem = null;
+
+    let deferredInstallPrompt = null;
+    let audioCtx = null;
+
+    const wheelStage = document.getElementById('wheelStage');
+    const wheelCanvas = document.getElementById('wheelCanvas');
+    const ctx = wheelCanvas.getContext('2d');
+    const confettiCanvas = document.getElementById('confettiCanvas');
+    const confettiCtx = confettiCanvas.getContext('2d');
+
+    const presetBar = document.getElementById('presetBar');
+    const rouletteTitleInput = document.getElementById('rouletteTitleInput');
+    const activeCountBadge = document.getElementById('activeCountBadge');
+    const wheelPointer = document.getElementById('wheelPointer');
+    const liveColorDot = document.getElementById('liveColorDot');
+    const livePointerLabel = document.getElementById('livePointerLabel');
+    const mainSpinBtn = document.getElementById('mainSpinBtn');
+    const mainSpinIcon = document.getElementById('mainSpinIcon');
+    const mainSpinText = document.getElementById('mainSpinText');
+    const centerSpinBtn = document.getElementById('centerSpinBtn');
+    const hubLabel = document.getElementById('hubLabel');
+    const autoExcludeCheck = document.getElementById('autoExcludeCheck');
+    const spinDurationSelect = document.getElementById('spinDurationSelect');
+
+    const itemCountInput = document.getElementById('itemCountInput');
+    const decreaseCountBtn = document.getElementById('decreaseCountBtn');
+    const increaseCountBtn = document.getElementById('increaseCountBtn');
+    const itemsListContainer = document.getElementById('itemsListContainer');
+    const totalWeightInfo = document.getElementById('totalWeightInfo');
+    const showAllBtn = document.getElementById('showAllBtn');
+    const editorPanel = document.getElementById('editorPanel');
+    const editorToggle = document.getElementById('editorToggle');
+
+    const themeToggleBtn = document.getElementById('themeToggleBtn');
+    const iconSun = document.getElementById('iconSun');
+    const iconMoon = document.getElementById('iconMoon');
+    const soundToggleBtn = document.getElementById('soundToggleBtn');
+    const iconSoundOn = document.getElementById('iconSoundOn');
+    const iconSoundOff = document.getElementById('iconSoundOff');
+    const historyBtn = document.getElementById('historyBtn');
+    const historyBadge = document.getElementById('historyBadge');
+    const installBtn = document.getElementById('installBtn');
+
+    const ICON_PLAY = '<path d="M7 4.5v15l12-7.5z"/>';
+    const ICON_STOP = '<rect x="6" y="6" width="12" height="12" rx="2"/>';
+
+    // ==================== 유틸리티 ====================
+
+    function uid() { return 'id_' + Math.random().toString(36).slice(2, 9); }
+
+    function getCurrentPreset() {
+      return state.presets.find(p => p.id === state.currentPresetId) || state.presets[0];
+    }
+
+    function getActiveItems() {
+      const preset = getCurrentPreset();
+      return preset ? preset.items.filter(it => it.active && Number(it.weight) > 0) : [];
+    }
+
+    // WCAG 대비를 계산해 흰색/진녹색 중 더 잘 보이는 글자색 선택
+    function relLum(hex) {
+      const h = (hex || '#2F855A').replace('#', '');
+      return [0, 2, 4].map(i => parseInt(h.substring(i, i + 2), 16) / 255)
+        .map(c => c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4))
+        .reduce((s, c, i) => s + c * [0.2126, 0.7152, 0.0722][i], 0);
+    }
+    function getContrastTextColor(hexColor) {
+      const L = relLum(hexColor);
+      const onWhite = 1.05 / (L + 0.05);
+      const onDark = (L + 0.05) / (relLum('#133020') + 0.05);
+      return onWhite >= onDark ? '#FFFFFF' : '#133020';
+    }
+
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+    }
+
+    function migratePalette() {
+      // 예전 초록 팔레트로 저장된 룰렛만 새 팔레트로 옮김 (직접 고른 색 조합은 건드리지 않도록 전체가 옛 색일 때만)
+      state.presets.forEach(p => {
+        if (p.items.length && p.items.every(it => OLD_PALETTE.includes(it.color))) {
+          p.items.forEach((it, idx) => { it.color = paletteFor(idx, p.items.length); });
+        }
+      });
+      state.paletteVersion = 2;
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.presets) && parsed.presets.length > 0) {
+            state = { ...state, ...parsed };
+            if (parsed.paletteVersion !== 2) { migratePalette(); saveState(); }
+            if (typeof state.editorOpen !== 'boolean') state.editorOpen = false;
+            return;
+          }
+        }
+      } catch (e) {}
+      state.presets = JSON.parse(JSON.stringify(DEFAULT_PRESETS));
+      state.currentPresetId = state.presets[0].id;
+      state.darkMode = false;
+    }
+
+    function applyTheme() {
+      const html = document.documentElement;
+      const metaTheme = document.querySelector('meta[name="theme-color"]');
+      html.classList.toggle('dark', !!state.darkMode);
+      iconSun.classList.toggle('hidden', !state.darkMode);
+      iconMoon.classList.toggle('hidden', !!state.darkMode);
+      if (metaTheme) metaTheme.setAttribute('content', state.darkMode ? '#0E1813' : '#F7FAF7');
+      drawWheel();
+    }
+
+    function applyEditorOpen() {
+      editorPanel.classList.toggle('is-open', !!state.editorOpen);
+      editorToggle.setAttribute('aria-expanded', state.editorOpen ? 'true' : 'false');
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMsg').textContent = msg;
+      toast.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove('show'), 2000);
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function cssVar(name) {
+      return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    }
+
+    // ==================== 효과음 (원본 유지) ====================
+
+    function initAudio() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) audioCtx = new AudioContext();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function playTickSound() {
+      if (!state.soundEnabled) return;
+      try {
+        initAudio();
+        if (!audioCtx) return;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(580, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(220, audioCtx.currentTime + 0.032);
+        gain.gain.setValueAtTime(0.13, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.036);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(); osc.stop(audioCtx.currentTime + 0.04);
+      } catch (e) {}
+    }
+
+    function playWinSound() {
+      if (!state.soundEnabled) return;
+      try {
+        initAudio();
+        if (!audioCtx) return;
+        [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          const start = audioCtx.currentTime + idx * 0.075;
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, start);
+          gain.gain.setValueAtTime(0.001, start);
+          gain.gain.linearRampToValueAtTime(0.16, start + 0.018);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + 0.48);
+          osc.connect(gain); gain.connect(audioCtx.destination);
+          osc.start(start); osc.stop(start + 0.5);
+        });
+      } catch (e) {}
+    }
+
+    // ==================== 룰렛 렌더링 ====================
+
+    function computeSlices() {
+      const active = getActiveItems();
+      const totalWeight = active.reduce((sum, it) => sum + Math.max(0.1, Number(it.weight) || 1), 0);
+      let accAngle = 0;
+      return active.map((item) => {
+        const w = Math.max(0.1, Number(item.weight) || 1);
+        const angle = (w / totalWeight) * Math.PI * 2;
+        const slice = {
+          item, weight: w, percent: (w / totalWeight) * 100,
+          startAngle: accAngle, endAngle: accAngle + angle, midAngle: accAngle + angle / 2, spanAngle: angle
+        };
+        accAngle += angle;
+        return slice;
+      });
+    }
+
+    function resizeWheelCanvas() {
+      const rect = wheelCanvas.parentElement.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+      const size = Math.max(220, Math.floor(rect.width));
+      wheelCanvas.width = size * dpr;
+      wheelCanvas.height = size * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawWheel();
+    }
+
+    function drawWheel() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+      const size = wheelCanvas.width / dpr;
+      if (!size) return;
+
+      const cx = size / 2;
+      const cy = size / 2;
+      const rimWidth = Math.max(6, size * 0.022);
+      const outerRadius = size / 2 - 14;
+      const rimColor = state.darkMode ? '#E8F2EA' : '#133020';
+      const dividerColor = cssVar('--card') || '#FFFFFF';
+
+      ctx.clearRect(0, 0, size, size);
+      const slices = computeSlices();
+
+      // 원판 테두리: 단색 링 하나
+      ctx.beginPath();
+      ctx.arc(cx, cy, outerRadius + rimWidth / 2, 0, Math.PI * 2);
+      ctx.fillStyle = rimColor;
+      ctx.fill();
+
+      if (slices.length === 0) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, outerRadius - rimWidth / 2, 0, Math.PI * 2);
+        ctx.fillStyle = cssVar('--surface') || '#E7F3E8';
+        ctx.fill();
+        return;
+      }
+
+      const r = outerRadius - rimWidth / 2;
+      const many = slices.length > 16;
+
+      slices.forEach((s) => {
+        const start = wheelAngle + s.startAngle;
+        const end = wheelAngle + s.endAngle;
+
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, r, start, end);
+        ctx.closePath();
+        ctx.fillStyle = s.item.color || SLICE_PALETTE[0];
+        ctx.fill();
+        ctx.lineWidth = many ? 1 : 2;
+        ctx.strokeStyle = dividerColor;
+        ctx.stroke();
+
+        // 칸 글자
+        const arcLen = s.spanAngle * r * 0.62;
+        let fontSize = slices.length <= 6 ? 17 : Math.min(15, Math.max(13, Math.floor(arcLen * 0.5)));
+        if (arcLen < 13) return; // 너무 좁은 칸은 글자 생략 (실시간 라벨로 확인)
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        const mid = wheelAngle + s.midAngle;
+        const norm = ((mid % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+        const flip = norm > Math.PI / 2 && norm < Math.PI * 1.5; // 왼쪽 절반은 글자를 뒤집어 바로 읽히게
+        ctx.rotate(flip ? mid + Math.PI : mid);
+        const textColor = getContrastTextColor(s.item.color);
+        ctx.fillStyle = textColor;
+        ctx.textAlign = flip ? 'left' : 'right';
+        ctx.textBaseline = 'middle';
+        ctx.font = `700 ${fontSize}px 'Pretendard Variable', Pretendard, sans-serif`;
+
+        const maxTextWidth = r * 0.58;
+        const full = s.item.text.trim() || '항목';
+        let label = full;
+        while (ctx.measureText(label).width > maxTextWidth && label.length > 1) label = label.slice(0, -1);
+        if (label !== full) label = label.slice(0, -1) + '…';
+
+        const showPct = s.spanAngle > 0.5 && slices.length <= 10;
+        const tx = flip ? -(r - 16) : r - 16;
+        ctx.fillText(label, tx, showPct ? -8 : 0);
+        if (showPct) {
+          ctx.font = `600 ${fontSize - 3}px 'Pretendard Variable', Pretendard, sans-serif`;
+          ctx.globalAlpha = 0.85;
+          ctx.fillText(`${s.percent.toFixed(s.percent % 1 === 0 ? 0 : 1)}%`, tx, 11);
+        }
+        ctx.restore();
+      });
+    }
+
+    function getPointerSlice(slices) {
+      if (!slices || slices.length === 0) return { index: -1, slice: null };
+      const twoPi = Math.PI * 2;
+      const normalizedWheel = ((wheelAngle % twoPi) + twoPi) % twoPi;
+      const pointerRelAngle = ((1.5 * Math.PI - normalizedWheel) % twoPi + twoPi) % twoPi;
+      for (let i = 0; i < slices.length; i++) {
+        if (pointerRelAngle >= slices[i].startAngle && pointerRelAngle < slices[i].endAngle) {
+          return { index: i, slice: slices[i] };
+        }
+      }
+      return { index: 0, slice: slices[0] };
+    }
+
+    function updateLiveIndicator(slice, animatePop = false) {
+      if (slice) {
+        livePointerLabel.textContent = slice.item.text;
+        liveColorDot.style.backgroundColor = slice.item.color;
+        if (animatePop) {
+          livePointerLabel.classList.remove('label-pop');
+          void livePointerLabel.offsetWidth;
+          livePointerLabel.classList.add('label-pop');
+        }
+      } else {
+        livePointerLabel.textContent = '준비 완료';
+        liveColorDot.style.backgroundColor = 'var(--primary)';
+      }
+    }
+
+    // ==================== 회전 (원본 물리 유지) ====================
+
+    function updateSpinUI(spinning) {
+      wheelStage.classList.toggle('is-spinning', spinning);
+      mainSpinBtn.classList.toggle('is-stop', spinning);
+      mainSpinIcon.innerHTML = spinning ? ICON_STOP : ICON_PLAY;
+      mainSpinText.textContent = spinning ? '멈추기' : '돌리기';
+      hubLabel.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor">${spinning ? ICON_STOP : ICON_PLAY}</svg>`;
+      centerSpinBtn.setAttribute('aria-label', spinning ? '룰렛 멈추기' : '룰렛 돌리기');
+    }
+
+    function startSpin() {
+      const slices = computeSlices();
+      if (slices.length < 2) {
+        showToast('항목이 2개 이상 있어야 돌릴 수 있어요');
+        return;
+      }
+
+      if (isSpinning) {
+        const now = performance.now();
+        const elapsed = now - spinStartTime;
+        const remaining = spinCurrentDuration - elapsed;
+        if (remaining > 600) {
+          const progress = Math.min(1, elapsed / spinCurrentDuration);
+          const easeOut = 1 - Math.pow(1 - progress, 4);
+          const currentAngleNow = spinStartAngle + (spinTargetAngle - spinStartAngle) * easeOut;
+          spinStartTime = now;
+          spinStartAngle = currentAngleNow;
+          spinCurrentDuration = 520;
+          spinTargetAngle = currentAngleNow + Math.PI * 0.85 + Math.random() * Math.PI * 0.4;
+        }
+        return;
+      }
+
+      initAudio();
+      isSpinning = true;
+      updateSpinUI(true);
+
+      spinStartTime = performance.now();
+      spinStartAngle = wheelAngle;
+      spinCurrentDuration = Number(state.spinDuration) || 4200;
+
+      const extraSpins = 6 + Math.floor(Math.random() * 4);
+      const randomOffset = Math.random() * Math.PI * 2;
+      spinTargetAngle = spinStartAngle + extraSpins * Math.PI * 2 + randomOffset;
+
+      lastSliceIndex = getPointerSlice(slices).index;
+
+      function animate(now) {
+        const elapsed = now - spinStartTime;
+        const t = Math.min(1, elapsed / spinCurrentDuration);
+        const eased = 1 - Math.pow(1 - t, 4);
+
+        wheelAngle = spinStartAngle + (spinTargetAngle - spinStartAngle) * eased;
+        drawWheel();
+
+        const current = getPointerSlice(slices);
+        if (current.slice && current.index !== lastSliceIndex) {
+          lastSliceIndex = current.index;
+          updateLiveIndicator(current.slice, true);
+          wheelPointer.classList.remove('pointer-tick');
+          void wheelPointer.offsetWidth;
+          wheelPointer.classList.add('pointer-tick');
+          playTickSound();
+          if (navigator.vibrate) navigator.vibrate(6);
+        }
+
+        if (t < 1) {
+          spinAnimId = requestAnimationFrame(animate);
+        } else {
+          isSpinning = false;
+          wheelAngle = spinTargetAngle % (Math.PI * 2);
+          drawWheel();
+          updateSpinUI(false);
+          const winner = getPointerSlice(slices);
+          if (winner.slice) onSpinComplete(winner.slice);
+        }
+      }
+
+      spinAnimId = requestAnimationFrame(animate);
+    }
+
+    function onSpinComplete(winnerSlice) {
+      lastWinnerItem = winnerSlice.item;
+      playWinSound();
+      launchConfetti(winnerSlice.item.color);
+
+      const preset = getCurrentPreset();
+      state.history.unshift({
+        id: uid(),
+        presetTitle: preset.title,
+        winnerText: winnerSlice.item.text,
+        color: winnerSlice.item.color,
+        percent: winnerSlice.percent.toFixed(1),
+        time: new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+      });
+      if (state.history.length > 50) state.history.pop();
+
+      if (state.autoExclude && getActiveItems().length > 2) {
+        winnerSlice.item.active = false;
+        renderItemsPanel();
+        drawWheel();
+      }
+
+      saveState();
+      updateHistoryBadge();
+      openResultModal(winnerSlice);
+    }
+
+    // ==================== 폭죽 ====================
+
+    let confettiParticles = [];
+    let confettiAnimId = null;
+
+    function launchConfetti(winnerColor) {
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      confettiCanvas.width = window.innerWidth;
+      confettiCanvas.height = window.innerHeight;
+      confettiParticles = [];
+      const colors = [winnerColor, winnerColor, ...SLICE_PALETTE];
+      for (let i = 0; i < 70; i++) {
+        confettiParticles.push({
+          x: window.innerWidth / 2 + (Math.random() - 0.5) * 100,
+          y: window.innerHeight * 0.42,
+          vx: (Math.random() - 0.5) * 13,
+          vy: -Math.random() * 12 - 4,
+          size: Math.random() * 7 + 5,
+          circle: Math.random() < 0.4,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          rot: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.2,
+          alpha: 1
+        });
+      }
+      if (confettiAnimId) cancelAnimationFrame(confettiAnimId);
+
+      function renderConfetti() {
+        confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+        let alive = false;
+        confettiParticles.forEach(p => {
+          p.x += p.vx; p.y += p.vy; p.vx *= 0.99; p.vy += 0.28; p.rot += p.vRot; p.alpha -= 0.014;
+          if (p.alpha > 0) {
+            alive = true;
+            confettiCtx.save();
+            confettiCtx.globalAlpha = Math.max(0, p.alpha);
+            confettiCtx.translate(p.x, p.y);
+            confettiCtx.rotate(p.rot);
+            confettiCtx.fillStyle = p.color;
+            if (p.circle) {
+              confettiCtx.beginPath(); confettiCtx.arc(0, 0, p.size * 0.42, 0, Math.PI * 2); confettiCtx.fill();
+            } else {
+              confettiCtx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size * 0.5);
+            }
+            confettiCtx.restore();
+          }
+        });
+        if (alive) confettiAnimId = requestAnimationFrame(renderConfetti);
+        else confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+      }
+      confettiAnimId = requestAnimationFrame(renderConfetti);
+    }
+
+    // ==================== 화면 그리기 ====================
+
+    const ICON_X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+    const ICON_EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
+    const ICON_EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.53 13.53 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/></svg>';
+    const ICON_TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>';
+
+    function renderPresetBar() {
+      presetBar.innerHTML = '';
+      state.presets.forEach((p) => {
+        const isCurrent = p.id === state.currentPresetId;
+        const wrap = document.createElement('div');
+        wrap.className = 'chip-wrap';
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'chip' + (isCurrent ? ' is-current' : '');
+        if (isCurrent) btn.setAttribute('aria-current', 'true');
+        btn.textContent = p.title;
+        btn.addEventListener('click', () => {
+          if (isSpinning) return;
+          state.currentPresetId = p.id;
+          saveState();
+          renderAll();
+        });
+        wrap.appendChild(btn);
+
+        if (isCurrent && state.presets.length > 1) {
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'chip-del';
+          delBtn.setAttribute('aria-label', `${p.title} 룰렛 삭제`);
+          delBtn.innerHTML = ICON_X;
+          delBtn.addEventListener('click', () => {
+            if (isSpinning) return;
+            state.presets = state.presets.filter(item => item.id !== p.id);
+            state.currentPresetId = state.presets[0].id;
+            saveState();
+            renderAll();
+            showToast('룰렛을 삭제했어요');
+          });
+          wrap.appendChild(delBtn);
+        }
+        presetBar.appendChild(wrap);
+      });
+
+      const addPresetBtn = document.createElement('button');
+      addPresetBtn.type = 'button';
+      addPresetBtn.className = 'chip is-add';
+      addPresetBtn.textContent = '+ 새 룰렛';
+      addPresetBtn.addEventListener('click', () => {
+        if (isSpinning) return;
+        const newPreset = {
+          id: uid(),
+          title: `새 룰렛 ${state.presets.length + 1}`,
+          items: [0, 1, 2, 3].map(i => ({ id: uid(), text: `항목 ${i + 1}`, weight: 1, color: paletteFor(i, 4), active: true }))
+        };
+        state.presets.push(newPreset);
+        state.currentPresetId = newPreset.id;
+        state.editorOpen = true;
+        saveState();
+        renderAll();
+        showToast('새 룰렛을 만들었어요');
+      });
+      presetBar.appendChild(addPresetBtn);
+    }
+
+    function renderItemsPanel() {
+      const preset = getCurrentPreset();
+      if (!preset) return;
+
+      rouletteTitleInput.value = preset.title;
+      itemCountInput.value = preset.items.length;
+      decreaseCountBtn.disabled = preset.items.length <= 2;
+      increaseCountBtn.disabled = preset.items.length >= 50;
+
+      const activeItems = getActiveItems();
+      const totalWeight = activeItems.reduce((sum, it) => sum + Math.max(0.1, Number(it.weight) || 1), 0);
+      const hiddenCount = preset.items.filter(it => !it.active).length;
+
+      activeCountBadge.textContent = hiddenCount ? `${activeItems.length}/${preset.items.length}개` : `${activeItems.length}개`;
+      updateSummary(totalWeight, preset);
+
+      if (hiddenCount > 0) {
+        showAllBtn.classList.remove('hidden');
+        showAllBtn.textContent = `뺀 항목 되살리기 (${hiddenCount})`;
+      } else {
+        showAllBtn.classList.add('hidden');
+      }
+
+      itemsListContainer.innerHTML = '';
+
+      preset.items.forEach((item, index) => {
+        const pct = (item.active && totalWeight > 0) ? ((Math.max(0.1, Number(item.weight) || 1) / totalWeight) * 100) : 0;
+        const row = document.createElement('div');
+        row.className = 'item' + (item.active ? '' : ' is-off');
+        const canDelete = preset.items.length > 2;
+
+        row.innerHTML = `
+          <div class="item-row">
+            <button type="button" class="swatch color-btn" aria-label="칸 색 바꾸기"><span style="background:${item.color}"></span></button>
+            <input type="text" class="name-input" value="${escapeHtml(item.text)}" placeholder="항목 이름" maxlength="30" aria-label="항목 이름" />
+            <button type="button" class="icon-btn toggle-btn" aria-label="${item.active ? '이번엔 빼기' : '다시 넣기'}" aria-pressed="${!item.active}">${item.active ? ICON_EYE : ICON_EYE_OFF}</button>
+            <button type="button" class="icon-btn del delete-btn" aria-label="항목 삭제" ${canDelete ? '' : 'disabled'}>${ICON_TRASH}</button>
+          </div>
+          <div class="item-row">
+            <span class="weight-label">비율</span>
+            <div class="stepper sm">
+              <button type="button" class="w-minus" aria-label="비율 줄이기">−</button>
+              <input type="number" class="weight-num num" min="1" max="100" step="1" value="${item.weight}" aria-label="비율" />
+              <button type="button" class="w-plus" aria-label="비율 늘리기">+</button>
+            </div>
+            <span class="pct pct-badge num">${item.active ? pct.toFixed(1) + '%' : '빠짐'}</span>
+          </div>
+        `;
+
+        const colorBtn = row.querySelector('.color-btn');
+        const nameInput = row.querySelector('.name-input');
+        const toggleBtn = row.querySelector('.toggle-btn');
+        const deleteBtn = row.querySelector('.delete-btn');
+        const wMinus = row.querySelector('.w-minus');
+        const wPlus = row.querySelector('.w-plus');
+        const wNum = row.querySelector('.weight-num');
+
+        colorBtn.addEventListener('click', () => {
+          const curIdx = SLICE_PALETTE.indexOf(item.color);
+          item.color = SLICE_PALETTE[(curIdx + 1) % SLICE_PALETTE.length];
+          colorBtn.firstElementChild.style.background = item.color;
+          saveState();
+          drawWheel();
+        });
+
+        nameInput.addEventListener('input', (e) => {
+          item.text = e.target.value;
+          saveState();
+          drawWheel();
+        });
+
+        toggleBtn.addEventListener('click', () => {
+          if (item.active && activeItems.length <= 2) {
+            showToast('항목이 2개 이상 남아 있어야 해요');
+            return;
+          }
+          item.active = !item.active;
+          saveState();
+          renderItemsPanel();
+          drawWheel();
+        });
+
+        deleteBtn.addEventListener('click', () => {
+          if (preset.items.length <= 2) return;
+          preset.items.splice(index, 1);
+          if (getActiveItems().length < 2) preset.items.forEach(it => it.active = true);
+          saveState();
+          renderItemsPanel();
+          drawWheel();
+        });
+
+        const updateWeight = (newVal) => {
+          const v = Math.max(1, Math.min(100, Number(newVal) || 1));
+          item.weight = v;
+          wNum.value = v;
+          saveState();
+          refreshPercentagesOnly();
+          drawWheel();
+        };
+
+        wMinus.addEventListener('click', () => updateWeight(Number(item.weight) - 1));
+        wPlus.addEventListener('click', () => updateWeight(Number(item.weight) + 1));
+        wNum.addEventListener('change', (e) => updateWeight(e.target.value));
+
+        itemsListContainer.appendChild(row);
+      });
+    }
+
+    function updateSummary(totalWeight, preset) {
+      totalWeightInfo.textContent = `${preset.items.length}개 · 비율 합계 ${Number(totalWeight.toFixed(1))}`;
+    }
+
+    function refreshPercentagesOnly() {
+      const preset = getCurrentPreset();
+      const activeItems = getActiveItems();
+      const totalWeight = activeItems.reduce((sum, it) => sum + Math.max(0.1, Number(it.weight) || 1), 0);
+      updateSummary(totalWeight, preset);
+      const badges = itemsListContainer.querySelectorAll('.pct-badge');
+      preset.items.forEach((item, idx) => {
+        if (!badges[idx]) return;
+        badges[idx].textContent = item.active
+          ? ((Math.max(0.1, Number(item.weight) || 1) / totalWeight) * 100).toFixed(1) + '%'
+          : '빠짐';
+      });
+    }
+
+    function setItemCount(targetCount) {
+      const preset = getCurrentPreset();
+      const clamped = Math.max(2, Math.min(50, Math.floor(Number(targetCount) || 2)));
+      while (preset.items.length < clamped) {
+        const idx = preset.items.length;
+        preset.items.push({ id: uid(), text: `항목 ${idx + 1}`, weight: 1, color: paletteFor(idx, clamped), active: true });
+      }
+      while (preset.items.length > clamped) preset.items.pop();
+      if (getActiveItems().length < 2) preset.items.forEach(it => it.active = true);
+      saveState();
+      renderItemsPanel();
+      drawWheel();
+    }
+
+    function updateHistoryBadge() {
+      if (state.history.length > 0) {
+        historyBadge.textContent = state.history.length > 99 ? '99+' : state.history.length;
+        historyBadge.classList.remove('hidden');
+      } else {
+        historyBadge.classList.add('hidden');
+      }
+    }
+
+    function updateSoundButton() {
+      iconSoundOn.classList.toggle('hidden', !state.soundEnabled);
+      iconSoundOff.classList.toggle('hidden', !!state.soundEnabled);
+      soundToggleBtn.setAttribute('aria-label', state.soundEnabled ? '효과음 끄기' : '효과음 켜기');
+    }
+
+    function renderAll() {
+      applyTheme();
+      applyEditorOpen();
+      renderPresetBar();
+      renderItemsPanel();
+      updateHistoryBadge();
+      updateSoundButton();
+      autoExcludeCheck.checked = state.autoExclude;
+      spinDurationSelect.value = String(state.spinDuration);
+      drawWheel();
+      updateLiveIndicator(getPointerSlice(computeSlices()).slice, false);
+    }
+
+    // ==================== 모달 ====================
+
+    function openModal(m) { m.classList.add('flex'); }
+    function closeModal(m) { m.classList.remove('flex'); }
+
+    const resultModal = document.getElementById('resultModal');
+    function openResultModal(winnerSlice) {
+      const sw = document.getElementById('resultSwatch');
+      sw.style.background = winnerSlice.item.color || SLICE_PALETTE[0];
+      sw.style.color = winnerSlice.item.color || SLICE_PALETTE[0];
+      sw.innerHTML = '<span class="winner-radar"></span>';
+      document.getElementById('resultWinnerText').textContent = winnerSlice.item.text;
+      document.getElementById('resultProbText').textContent = `당첨 확률 ${winnerSlice.percent.toFixed(1)}% · 비율 ${winnerSlice.weight}`;
+      const excludeBtn = document.getElementById('modalExcludeSpinBtn');
+      excludeBtn.style.display = (winnerSlice.item.active && getActiveItems().length > 2) ? 'flex' : 'none';
+      openModal(resultModal);
+      document.getElementById('modalSpinAgainBtn').focus({ preventScroll: true });
+    }
+    function closeResultModal() { closeModal(resultModal); }
+
+    const bulkModal = document.getElementById('bulkModal');
+    const bulkTextarea = document.getElementById('bulkTextarea');
+    function openBulkModal() {
+      const preset = getCurrentPreset();
+      bulkTextarea.value = preset.items.map(it => it.weight > 1 ? `${it.text}:${it.weight}` : it.text).join('\n');
+      openModal(bulkModal);
+      bulkTextarea.focus();
+    }
+    function closeBulkModal() { closeModal(bulkModal); }
+
+    const historyModal = document.getElementById('historyModal');
+    function openHistoryModal() {
+      const list = document.getElementById('historyList');
+      if (state.history.length === 0) {
+        list.innerHTML = `<div class="empty">아직 기록이 없어요. 룰렛을 돌리면 여기에 쌓여요.</div>`;
+      } else {
+        list.innerHTML = state.history.map((h) => `
+          <div class="history-item">
+            <span class="dot" style="background:${h.color}"></span>
+            <div class="main">
+              <strong>${escapeHtml(h.winnerText)}</strong>
+              <small>${escapeHtml(h.presetTitle)} · ${h.percent}%</small>
+            </div>
+            <time class="num">${h.time}</time>
+          </div>`).join('');
+      }
+      openModal(historyModal);
+    }
+    function closeHistoryModal() { closeModal(historyModal); }
+
+    // ==================== 이벤트 ====================
+
+    mainSpinBtn.addEventListener('click', startSpin);
+    centerSpinBtn.addEventListener('click', startSpin);
+
+    editorToggle.addEventListener('click', () => {
+      state.editorOpen = !state.editorOpen;
+      saveState();
+      applyEditorOpen();
+    });
+
+    themeToggleBtn.addEventListener('click', () => {
+      state.darkMode = !state.darkMode;
+      saveState();
+      applyTheme();
+    });
+
+    rouletteTitleInput.addEventListener('input', (e) => {
+      const preset = getCurrentPreset();
+      if (preset) {
+        preset.title = e.target.value || '나의 룰렛';
+        saveState();
+        renderPresetBar();
+      }
+    });
+
+    decreaseCountBtn.addEventListener('click', () => { if (!isSpinning) setItemCount(getCurrentPreset().items.length - 1); });
+    increaseCountBtn.addEventListener('click', () => { if (!isSpinning) setItemCount(getCurrentPreset().items.length + 1); });
+    itemCountInput.addEventListener('change', (e) => { if (!isSpinning) setItemCount(e.target.value); });
+
+    document.getElementById('addItemBtn').addEventListener('click', () => {
+      if (isSpinning) return;
+      const preset = getCurrentPreset();
+      if (preset.items.length >= 50) { showToast('항목은 50개까지 넣을 수 있어요'); return; }
+      setItemCount(preset.items.length + 1);
+      const last = itemsListContainer.lastElementChild;
+      if (last) { last.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); last.querySelector('.name-input').select(); }
+    });
+
+    document.getElementById('equalizeBtn').addEventListener('click', () => {
+      if (isSpinning) return;
+      getCurrentPreset().items.forEach(it => it.weight = 1);
+      saveState(); renderItemsPanel(); drawWheel();
+      showToast('모든 비율을 1로 맞췄어요');
+    });
+
+    document.getElementById('shuffleItemsBtn').addEventListener('click', () => {
+      if (isSpinning) return;
+      const preset = getCurrentPreset();
+      for (let i = preset.items.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [preset.items[i], preset.items[j]] = [preset.items[j], preset.items[i]];
+      }
+      saveState(); renderItemsPanel(); drawWheel();
+      showToast('순서를 섞었어요');
+    });
+
+    showAllBtn.addEventListener('click', () => {
+      if (isSpinning) return;
+      getCurrentPreset().items.forEach(it => it.active = true);
+      saveState(); renderItemsPanel(); drawWheel();
+      showToast('뺀 항목을 모두 되살렸어요');
+    });
+
+    autoExcludeCheck.addEventListener('change', (e) => { state.autoExclude = e.target.checked; saveState(); });
+    spinDurationSelect.addEventListener('change', (e) => { state.spinDuration = Number(e.target.value); saveState(); });
+
+    soundToggleBtn.addEventListener('click', () => {
+      state.soundEnabled = !state.soundEnabled;
+      saveState();
+      updateSoundButton();
+      if (state.soundEnabled) playTickSound();
+      showToast(state.soundEnabled ? '효과음을 켰어요' : '효과음을 껐어요');
+    });
+
+    document.getElementById('modalCloseBtn').addEventListener('click', closeResultModal);
+    document.getElementById('modalSpinAgainBtn').addEventListener('click', () => { closeResultModal(); setTimeout(startSpin, 100); });
+    document.getElementById('modalExcludeSpinBtn').addEventListener('click', () => {
+      if (lastWinnerItem && getActiveItems().length > 2) {
+        lastWinnerItem.active = false;
+        saveState(); renderItemsPanel(); drawWheel();
+      }
+      closeResultModal();
+      setTimeout(startSpin, 100);
+    });
+
+    document.getElementById('bulkInputBtn').addEventListener('click', () => { if (!isSpinning) openBulkModal(); });
+    document.getElementById('bulkCloseX').addEventListener('click', closeBulkModal);
+    document.getElementById('bulkCancelBtn').addEventListener('click', closeBulkModal);
+    document.getElementById('bulkApplyBtn').addEventListener('click', () => {
+      const lines = bulkTextarea.value.split('\n').map(l => l.trim()).filter(Boolean).slice(0, 50);
+      if (lines.length < 2) { showToast('2줄 이상 적어 주세요'); return; }
+      const preset = getCurrentPreset();
+      preset.items = lines.map((line, idx) => {
+        const match = line.match(/^(.*):(\d+)$/);
+        let text = line, weight = 1;
+        if (match && match[1].trim()) {
+          text = match[1].trim();
+          weight = Math.max(1, Math.min(100, Number(match[2]) || 1));
+        }
+        return { id: uid(), text, weight, color: paletteFor(idx, lines.length), active: true };
+      });
+      saveState(); closeBulkModal(); renderItemsPanel(); drawWheel();
+      showToast(`${preset.items.length}개 항목을 적용했어요`);
+    });
+
+    historyBtn.addEventListener('click', openHistoryModal);
+    document.getElementById('historyCloseX').addEventListener('click', closeHistoryModal);
+    document.getElementById('clearHistoryBtn').addEventListener('click', () => {
+      state.history = [];
+      saveState(); updateHistoryBadge(); openHistoryModal();
+      showToast('기록을 모두 지웠어요');
+    });
+
+    const installModal = document.getElementById('installModal');
+    window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredInstallPrompt = e; });
+
+    installBtn.addEventListener('click', async () => {
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        const { outcome } = await deferredInstallPrompt.userChoice;
+        if (outcome === 'accepted') showToast('홈 화면에 추가했어요');
+        deferredInstallPrompt = null;
+      } else {
+        openModal(installModal);
+      }
+    });
+    document.getElementById('installModalCloseBtn').addEventListener('click', () => closeModal(installModal));
+
+    [resultModal, bulkModal, historyModal, installModal].forEach((modal) => {
+      modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(modal); });
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') [resultModal, bulkModal, historyModal, installModal].forEach(closeModal);
+    });
+
+    // ==================== PWA: 서비스 워커 & 설치 상태 ====================
+
+    function isStandalone() {
+      return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    }
+
+    function setupPWA() {
+      if (isStandalone()) installBtn.classList.add('hidden'); // 이미 설치해서 연 경우 설치 버튼 숨김
+      if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+        navigator.serviceWorker.register('sw.js').catch(() => {});
+      }
+    }
+    window.addEventListener('appinstalled', () => {
+      installBtn.classList.add('hidden');
+      showToast('홈 화면에 추가했어요');
+    });
+
+    // ==================== 초기화 ====================
+
+    window.addEventListener('resize', resizeWheelCanvas);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => drawWheel());
+
+    window.onload = function () {
+      setupPWA();
+      loadState();
+      renderAll();
+      resizeWheelCanvas();
+    };
+  </script>
+</body>
+</html>
